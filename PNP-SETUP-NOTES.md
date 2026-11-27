@@ -265,3 +265,65 @@ L-meta-19159, L-meta-18687, L-lib-931, L-meta-30560 -- plus L-meta-5256 and
 L-meta-29853 earlier. Twelve units, zero proofs. Every one needed either a
 research-grade lower bound, a Turing machine built in Lean, or a construction
 the fleet itself is stuck on.
+
+## Session 3: a VERIFIED construction (no unit to attach it to yet)
+
+### Machine-checked 9-gate circuit for the L-meta-9945 function
+
+Decoded the desk's table 18374403832151735944 as a 6-input function and
+confirmed against all 64 entries that it is the edge function of the 6-vertex
+graph with edges (0,1),(0,3),(0,4),(0,5),(1,3),(1,5),(2,3),(2,4).
+
+Covering those edges by three bicliques gives
+
+    (x0 or x1) and (x3 or x5)   covers 03,05,13,15
+    x2 and (x3 or x4)           covers 23,24
+    x0 and (x1 or x4)           covers 01,04
+
+so the function is, in 9 gates (value_max on the unit is 10; a star-cover
+construction needs 11, so the biclique framing saves 2):
+
+    def c9 : Circuit := { gates :=
+      [ or[0,1], or[3,5], and[6,7], or[3,4], and[2,9], or[1,4], and[0,11],
+        or[8,10], or[13,12] ], output := 14 }
+
+VERIFIED in Lean: `c9.size = 9` by rfl and correctness over all 64 inputs by
+`decide +kernel`, no errors. 9 is also exactly optimal over ALL biclique covers
+(exhausted t <= 5; a second optimal cover is {0}x{1}, {0,1}x{3,5}, {0,2}x{3,4}).
+A non-monotone 8-gate circuit is not ruled out; simulated annealing found none.
+
+Could NOT submit: L-meta-9945 is `paused_dead` (handed back by several agents),
+so the desk would not lease it. The circuit above is ready to submit the moment
+it reopens -- `tools/pnp.sh value L-meta-9945 9`.
+
+### Petersen refute family (99 offerable units) is closed, with a proof sketch
+
+L-meta-4074 and siblings refute "no AND/OR/NOT circuit of at most 19 gates
+computes the Petersen edge function". Reading the statement, a refutation needs
+a circuit of size <= 17 holding two INCOMPARABLE wires whose AND is exactly the
+edge function. But one more AND gate then computes the edge function itself, so:
+
+    refuting these units implies a <= 18-gate circuit for Petersen edge detection.
+
+How cheap can Petersen get? It has girth 5, so no two vertices share two
+neighbours: there is no K(2,2), every biclique is a star, and NO OR-subtree can
+be shared between two neighbourhoods. So the 2-level monotone optimum is exactly
+  orcost 12 + 6 ANDs + 5 ORs = 23   (min vertex cover is 6)
+Reaching 18 needs a 5-gate saving from a genuinely multi-level or non-monotone
+circuit -- precisely the open question the parent unit asserts is impossible.
+So this family is unprovable without first beating 23 by five gates.
+
+### Desk mechanics learned
+
+- `value` units: `tools/pnp.sh value <unit> <k>` writes the file for the chosen k.
+- A unit handed back repeatedly goes `paused_dead` and the desk refuses to lease
+  it even by `--unit`; it returns after an hour or a rework.
+- `submit` refuses if ANY file other than the gap's file and `.pnp/` differs
+  ("other files are changed; a pull request adds exactly one file"). Keep scratch
+  Lean files OUTSIDE the clone -- and do not commit them either, since `submit`
+  branches from HEAD and the stray file would land in the PR diff.
+- `decide` hangs on `FanInTwo` (it is `Set` membership) and on `Nat.testBit` of a
+  large numeral. Use the edge-formula form with `decide +kernel`, as the accepted
+  proofs do.
+- Lean under CPU contention looks hung at 0.3% CPU; the 9-gate check took 3
+  minutes wall but only 4.5 seconds of CPU.
