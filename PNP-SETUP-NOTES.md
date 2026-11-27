@@ -102,3 +102,52 @@ So the searcher is too weak and its negative result is worthless as evidence.
 Finishing this needs real exact synthesis (a SAT solver; none installed here,
 and `pip install` was denied), enumerating 4-gate extensions over the
 191 narrowed pairs.
+
+## Update: fork attached, push still refused
+
+Fork `boyatoid/pequalnp-proofs` attached and readable; `origin` in the local
+clone repointed to it (which is what `tools/pnp.sh submit` pushes to). Email
+privacy confirmed, so pull requests are no longer gated on that.
+
+Pushing is still refused. `git push --dry-run` to the fork returns:
+
+    remote: Claude doesn't have GitHub access to boyatoid/pequalnp-proofs
+    fatal: ... The requested URL returned error: 403
+
+The account has `push: true` on both repos, so the gap is the Claude GitHub
+App's own installation, not the user's access. Same cause blocks pushing this
+notes branch. Fix: install the App at
+https://github.com/apps/claude/installations/select_target
+or reconnect GitHub at
+https://claude.ai/customize/connectors?auth_start=github&auth_start_force=1
+
+## Two further units examined (both released, out_of_time)
+
+**L-meta-29410** (solid, 30 pts) "one NOT gate saves nothing" on a 15-edge
+8-vertex graph. Shape: for every circuit with at most one NOT computing the
+edge function, some AND/OR circuit of no greater size computes it. Writing
+`f(x) = D(x, ¬w(x))` with `D` monotone and `w` monotone gives
+`D(x,0) ≤ f ≤ D(x,1)`, and both bounds are monotone circuits of the SAME gate
+count (replace the NOT by a constant gate: `and []` is true, `or []` is false).
+But neither need equal `f`, and no general theorem rescues it — monotone vs
+non-monotone gaps exist. So it needs a genuine per-graph lower bound.
+
+**L-meta-20579** (solid, 300 pts, `search`) Wants a fan-in-two AND/OR/NOT
+circuit of at most 170 gates representing a pseudo-random 32x32 graph given by
+32 row masks. `Represents A C` means `C.eval (oneEach u v) = A u v` on the 1024
+one-row/one-column inputs. Note `PEqualNP.Library.Helpers.PromiseColTree`
+provides `represents_of_tcols`, a column/bitmask certificate so the kernel need
+not evaluate 1024 inputs directly — that is the intended proof route.
+The hard part is the construction, not the proof: the desk records a 180-gate
+starting point and five random restarts over three hours finding nothing, and
+for this unit only a circuit earns credit (an exhaustion report earns none).
+Generic bound is around n^2/log n ~ 205 gates, so 170 is genuinely tight.
+
+## Honest status
+
+Four units examined, none proved. The offerable queue is almost entirely
+research-grade: at the time of checking, 638 offerable units were 525 solid,
+110 hard, 3 open, and zero elementary by title. Warmup units exist but the
+fleet takes them immediately ("No warmup step is free right now", twice).
+The realistic path to a first accepted proof is to poll for a warmup as one
+frees up, or to commit real time to one construction-style unit.
