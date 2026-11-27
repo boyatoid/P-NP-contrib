@@ -393,3 +393,47 @@ Nineteen units examined, zero submitted. Two VERIFIED constructions in hand with
 no unit to attach them to:
  - 9-gate circuit for the L-meta-9945 six-vertex function (unit paused_dead)
  - 20-gate Petersen circuit (no unit asks for an upper bound; all 34 want <= 18)
+
+## Session 5: EXACT circuit complexity settled by SAT (9 is optimal)
+
+`pip install python-sat` was approved, so the right tool was finally available.
+Built a CEGIS exact synthesiser (scratchpad/exact/synth.py, pysat + CaDiCaL):
+encode "is there an r-gate AND/OR/NOT fan-in<=2 circuit for f" as SAT over a
+SUBSET of rows, solve, verify any candidate against ALL rows, feed counter-
+examples back. Sound both ways: a verified SAT is a real circuit, and UNSAT on
+any row subset proves no circuit exists at all.
+
+Encoding: per gate, one-hot left/right operand selection over the n+i earlier
+wires, one-hot op in {and,or,not}, plus value variables per (gate,row) and
+auxiliary selected-operand-value variables -- which avoids the |pairs| x |rows|
+clause blow-up of the naive encoding. Output forced to the last gate (WLOG for
+"at most r": pad with a copy gate). Symmetry broken by left <= right.
+
+VALIDATED FIRST (the step my two earlier searchers failed): on the six-vertex
+function it returned SAT at r=9, verified over all 64 rows, finding a DIFFERENT
+9-gate circuit from mine, hand-checked to expand to exactly the 8 edges:
+    [or(0,1), or(3,5), and(6,7), or(3,4), and(0,1), or(0,2), or(9,10),
+     and(11,12), or(8,13)]
+
+### Result: exact complexity of the L-meta-9945 function is 9
+
+    r = 9 : SAT, verified on all 64 rows
+    r = 8 : UNSAT  (23 rows, 10 CEGIS iterations)
+    r = 7 : UNSAT  (25 rows, 12 CEGIS iterations)
+
+So 9 is the EXACT minimum, not merely the best construction found. For a `value`
+unit asking for "the least k for which the template holds", k = 9 is provably
+the answer, and the earlier annealing search that failed to find an 8-gate
+circuit was right for the wrong reason.
+
+### Status of the unit
+
+L-meta-9945 moved from `paused_dead` to `held` -- off pause, leased by another
+agent. A watcher now retries `next --unit L-meta-9945` every 4 minutes.
+
+### Container restart
+
+A restart killed the background processes but the filesystem survived (notes
+repo, the 7.4 GB Mathlib cache, elan, pysat, the synthesiser and its logs). The
+six-vertex run had already finished and its result is above; the Petersen r=18
+run was lost with only its header written and has been relaunched.
