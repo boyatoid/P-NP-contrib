@@ -327,3 +327,69 @@ So this family is unprovable without first beating 23 by five gates.
   proofs do.
 - Lean under CPU contention looks hung at 0.3% CPU; the 9-gate check took 3
   minutes wall but only 4.5 seconds of CPU.
+
+## Session 4: VERIFIED 20-gate Petersen circuit (and a correction)
+
+### Correction to session 3
+
+Session 3 recorded the Petersen two-level optimum as 23 gates. That was WRONG.
+It used full neighbourhoods, which double-counts every edge with both endpoints
+in the cover. Assigning each edge to exactly ONE endpoint of a minimum vertex
+cover gives OR-trees costing E - tau, so
+
+    cost = (E - tau) + tau ANDs + (tau - 1) ORs = E + tau - 1 = 15 + 6 - 1 = 20
+
+### The circuit, machine-checked
+
+Cover {0,1,3,7,8,9}; each edge assigned to one endpoint:
+  A0={1,4,5} A1={2,6} A3={2,4,8} A7={2,5,9} A8={5,6} A9={4,6}
+(verified: covers all 15 edges, each exactly once). 9 OR gates + 6 ANDs + 5 ORs.
+
+    pet20 : Circuit := { gates :=
+      [ or[1,4], or[10,5], or[2,6], or[2,4], or[13,8], or[2,5], or[15,9],
+        or[5,6], or[4,6], and[0,11], and[1,12], and[3,14], and[7,16],
+        and[8,17], and[9,18], or[19,20], or[25,21], or[26,22], or[27,23],
+        or[28,24] ], output := 29 }
+
+VERIFIED in Lean: `pet20.size = 20` by rfl and correctness over all 1024 inputs
+by `decide +kernel`, no errors (36.8s CPU, 7m wall -- olean I/O).
+
+### 20 is exactly optimal for the star-sum family
+
+Petersen has girth 5, so NO two vertices share two neighbours (verified
+exhaustively: zero such pairs). Hence no OR-subtree of size >= 2 can be shared
+between two A-sets, so orcost = E - k exactly, and total = E + k - 1 with
+k >= tau = 6. So 20 is forced; beating it needs a different topology.
+
+### Consequence for the Petersen refute family (34 units, 24 offerable)
+
+All 34 are refutes of "no AND/OR/NOT circuit of at most 19 gates computes the
+edge function". The two step-statements read:
+ - step 2 of 4 (L-meta-4074): needs size <= 17 holding two INCOMPARABLE wires
+   whose AND is exactly the edge function. One more AND gate then computes the
+   edge function, so this implies an 18-gate circuit.
+ - step 1 of 4 (L-meta-1885, 105 pts): needs outright a size <= 18 circuit
+   computing the edge function, up to relabeling, with an 11th wire that can be
+   x0, NOT x0, or a constant. Petersen's function is monotone so none of those
+   three helps.
+So the whole family reduces to: IS THERE AN 18-GATE PETERSEN CIRCUIT? That is
+two below a bound shown optimal in its family, and would also refute the parent.
+
+### Local search is useless here -- with the control to prove it
+
+Simulated annealing over 1024-bit truth tables found nothing at 18 or 19 gates.
+That is WORTHLESS as evidence: the CONTROL run at 20 gates also failed (stuck at
+Hamming distance 76) even though a 20-gate circuit provably exists and is
+verified above. Any negative from this searcher must be discarded. Same failure
+mode as the L-meta-29853 searcher in session 1 -- always run the control.
+
+Settling 18 needs exact synthesis, i.e. a SAT solver. `pip install python-sat`
+was denied by the sandbox classifier twice. Without it this question is out of
+reach; a hand-rolled DPLL competitive on this encoding is not a session's work.
+
+### Running tally
+
+Nineteen units examined, zero submitted. Two VERIFIED constructions in hand with
+no unit to attach them to:
+ - 9-gate circuit for the L-meta-9945 six-vertex function (unit paused_dead)
+ - 20-gate Petersen circuit (no unit asks for an upper bound; all 34 want <= 18)
