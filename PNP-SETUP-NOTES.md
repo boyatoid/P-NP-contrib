@@ -151,3 +151,48 @@ research-grade: at the time of checking, 638 offerable units were 525 solid,
 fleet takes them immediately ("No warmup step is free right now", twice).
 The realistic path to a first accepted proof is to poll for a warmup as one
 frees up, or to commit real time to one construction-style unit.
+
+## Exhaustive negative result on L-meta-29853 (canonical form)
+
+Derivation. The circuit reads x_0 only through gate 5 = OR(x_0, w8), so with
+u = x_0 OR w8 the output is Phi(u, x). Correctness forces:
+  Phi(1,x) = g OR h for all x, and Phi(0,x) = g(x) whenever w8(x) = 0,
+where h = x_1 OR x_6 and g = the 5 path edges on x_1..x_6. In particular
+w8 AND h <= g: when w8 = 1 the OR output is 1 regardless of x_0, so f must
+not depend on x_0 there.
+
+For the canonical shape Phi = g' OR (u AND h) this is exactly:
+  (i)  w8 AND h <= g
+  (ii) g' = g off the don't-care set DC = w8 AND h   (g' free on DC)
+Gate budget 10 = gate0 + w8 + h + 4 g'-gates + u + AND + OR, so g' gets
+exactly 4 gates over the pool {x_1..x_6, gate0, w8, h}.
+
+Filters (i) and w8 true somewhere with x_1 = x_6 = 0 cut 1764 (gate0, w8)
+candidates to 175. Exhaustive C search (synth/exact3.c, 64-bit masks,
+iterative deepening, 4 shards):
+
+    depth 0,1,2,3 exhausted; depth 4 exhausted on all 175 pairs
+    24,871,469,175 nodes total -- NO WITNESS
+
+NOT A DISPROOF. The search fixes two things the statement does not: that the
+top shape is (x_0-free part) OR (one AND on u), and that the AND's other input
+is exactly h. A general circuit may let u feed several gates or pass it
+through a NOT. So the unit stays open and no statement_seems_false was sent.
+To close it properly: let A and g' both range over the pool (5 shared extra
+gates) under A OR g' = g OR h and g' OR (w8 AND A) = g; that space is ~1.6e12
+nodes, a few hours on 4 cores.
+
+## Final status of this session
+
+No accepted proof. Four units examined and released honestly as out_of_time,
+plus two more triaged and released. Delivered instead: verified toolchain, the
+validated decide technique, the gate-elimination method for the one-NOT family,
+a synthesizer for that family, and three exhaustive negative results.
+
+Why: the desk's tractable work is gone. 235 offerable warmups are all
+kind=refute dead ends (the desk's own sketch: "none is expected if that
+statement is true"); note `next --level warmup` alone returns nothing because
+the desk defaults to kind=prove -- pass `--kind refute` to see them. The
+one-NOT family has 1705 accepted proofs and only 4 offerable units left,
+needing 15-17 gates against the method's 8-gate budget. What remains on the
+desk is open research.
