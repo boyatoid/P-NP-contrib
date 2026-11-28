@@ -985,3 +985,79 @@ Exact synthesis (all 64 inputs as rows, every SAT answer re-verified by direct
 evaluation) rules out monotone circuits of size 6, 7 and 8, and general
 circuits of size 6 and 7, so `m >= 9` and `g >= 8`. The remaining sizes were
 still running when the lease ran down.
+
+## L-meta-20579: a construction unit, fully reverse-engineered
+
+`hard search`, **300 points**. Asks for an AND/OR/NOT circuit of at most **170**
+gates representing a given 32 by 32 matrix in the promise model
+(`Represents A C` means `C.eval (oneEach u v) = A u v`, so only the 1024
+one-row-one-column inputs matter). The unit's `KNOWN` says a 180-gate
+construction exists and that "the earlier five random restarts found no witness
+in three hours".
+
+This is the one unit shape I can fully verify, and the pieces are all in hand.
+
+### The 180-gate construction is on main, and I took it apart
+
+`L_meta_20578` is the same matrix with budget 180, 38 lines, the circuit given
+as a list of `(op, a, b)` triples. I extracted it, replayed it in Python and
+confirmed **0 mismatches on all 1024 promise inputs**.
+
+Its structure, measured rather than assumed:
+
+* in the promise model every wire is a 32 by 32 matrix; input `x_u` is the
+  all-ones row `u`, input `y_v` the all-ones column `v`, OR is union and AND is
+  intersection;
+* **32 mixed terms**, each a union of some rows and some columns;
+* **16 AND gates**, each ANDing two terms. This is the trick worth knowing:
+  `AND(R1 u C1, R2 u C2) = R1 x C2  u  R2 x C1` when the row sets and column
+  sets are disjoint, so one AND gate yields **two** bicliques;
+* **15 OR gates** on top. 149 + 16 + 15 = 180.
+
+Recovered: **31 bicliques** covering all 411 ones exactly, total perimeter 250.
+
+### The cost algebra
+
+For `k` bicliques paired into `a` AND gates,
+
+    gates = ORDAG(mixed terms) + 2a - 1
+
+and unpaired blocks cost the same per block, so the mixed pairing is not a
+saving in itself -- it halves the AND and top-OR count, which is where it pays:
+the same 31 bicliques cost **180 paired** and **212 unpaired** (ORDAG 151 + 31
+ANDs + 30 ORs). Published `ORDAG = 149` against 218 unshared, so sharing is
+worth 69 gates.
+
+### Three things I verified that a next attempt should not redo
+
+1. **The published OR-DAG is already at the greedy optimum.** Greedy pair
+   merging (BPE-style: each merge is one gate and serves every term holding both
+   tokens) reaches exactly **149** on those 32 terms, and 4678 randomised
+   restarts never beat it. So re-optimising the OR-DAG for the published terms
+   cannot reach the 139 needed.
+2. **The matrix has far better blocks than the construction uses.** Enumerating
+   all **1835** maximal all-ones blocks: the best are 6x6 (36 ones, perimeter
+   12, **3.00** ones per unit perimeter) and 5x7 (2.92), 4x9 (2.77), while the
+   published cover is mostly 4x4 (2.00). On perimeter alone there is room:
+   411/3.0 = 137.
+3. **But perimeter and sharing pull against each other, and that is the trap.**
+   Trimming the published cover's redundant rows and columns drops perimeter
+   from 250 to 247 while still covering all 411 ones -- and the circuit gets
+   *worse*, **197 gates**, because the smaller terms share far less. Likewise a
+   from-scratch greedy cover optimising ones-per-perimeter reaches perimeter
+   313-338 and 245 gates. **Minimising perimeter is not minimising gates**;
+   only the combined objective `ORDAG + 2a - 1` is meaningful.
+
+### The verification path is solved
+
+`PEqualNP.Library.Helpers.PromiseColTree.represents_of_tcols` with `N = 10`,
+`D = 8` replays the circuit with its wire columns in a balanced tree, so
+`Represents` reduces to **one** big-number equality under `decide +kernel`
+rather than 1024 separate evaluations (the library's own note: the list version
+takes 5.4 s at 255 gates and over five minutes at 2047). The `L_meta_20578`
+template is four `decide +kernel` calls and an `fanInTwoB_sound`. So any witness
+I find can be checked and submitted immediately.
+
+**Released as `out_of_time`.** I did not find a 170-gate circuit; the search
+continues in the background, and because the desk allows `next --proof-of` and
+`submit --unleased`, releasing the lease does not forfeit a later witness.
