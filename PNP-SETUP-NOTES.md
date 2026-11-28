@@ -542,3 +542,99 @@ and `tau(C5) = 3`. Running: the Heawood graph (the incidence graph of PG(2,2),
 either would mean the cover bound is false and this whole family of units is
 unprovable as stated; `UNSAT` at both supports the conjecture and the engine's
 design.
+
+## The two families are two sides of one conjecture
+
+### L-meta-18079: a construction unit for AG(2,3)
+
+`hard prove`, 212 points, step 1 of 2 under L-meta-3785. Asks for a monotone
+fan-in-two circuit of **at most 43 gates** accepting every incident point-line
+pair and rejecting every `(P, lines missing all of P)`. Decoding the skeleton:
+21 inputs, being 9 of the 13 points (all but `{0,1,3,9}`) and 12 of the 13 lines
+(all but line 0). That graph is the **affine plane of order 3**: PG(2,3) with one
+line and its four points deleted. Verified by direct computation: 9 points of
+degree 4, 12 lines of degree 3, 36 edges, and every one of the 36 point pairs
+shares exactly one line (so C4-free).
+
+The promise looked like it might give don't-care freedom, as it did for the 3x3
+case earlier. It does not: any independent set `(P, L)` has `L` contained in
+`lines missing all of P`, so for a *monotone* circuit the 2^9 stated rejects are
+equivalent to rejecting every independent set. The circuit must compute the edge
+function exactly.
+
+Star-cover cost: `E + tau - 1 = 36 + 9 - 1 = 44` -- twenty-seven gates for the
+nine 4-line OR trees, nine ANDs, eight for the top OR tree. `tau = 9` exactly
+(36 edges, maximum degree 4, so no cover is smaller; and the 9 points are one).
+So the unit asks for **one gate below the star-cover cost**, which is the same
+margin the parent uses for the full plane: 63 against `52 + 13 - 1 = 64`.
+
+**L-meta-17529 asks me to prove nothing beats that bound on PG(2,4). L-meta-18079
+asks me to beat it on AG(2,3). They are one conjecture with opposite signs, and
+closing either makes the other unprovable.**
+
+### Why no OR subtree can be shared
+
+The only cheap way to save a gate is to share an OR subtree between two cover
+vertices, which needs two cover vertices with **two** common neighbours. In a
+C4-free graph no two vertices have two common neighbours; checked directly on
+this instance (all 36 point pairs share exactly one line, all line pairs at most
+one point). Same obstruction as the Petersen 20-gate circuit.
+
+### A potential function, and what it reduces the conjecture to
+
+For a wire `w` of a monotone fan-in-two circuit let `m1(w)`, `m2(w)` be the
+numbers of prime implicants of size 1 and 2, and put
+
+    Phi(w) = m2(w) + max(m1(w) - 1, 0)
+
+Then `Phi(x_v) = 0`, and using `m1(OR) <= m1(u)+m1(v)`, `m2(OR) <= m2(u)+m2(v)`,
+`m1(AND) <= min(m1(u),m1(v))`, `m2(AND) <= m1(u)*m1(v) + m2(u) + m2(v)`:
+
+* at every OR gate, `Phi <= Phi(u) + Phi(v) + 1`;
+* at an AND gate, `Phi <= Phi(u) + Phi(v) + 1` **iff** `min(m1(u), m1(v)) <= 1`.
+
+Checked mechanically for all `m1` values up to 6: the OR case never fails, and
+the AND case fails exactly when both inputs have `m1 >= 2`. That failing case is
+an AND whose size-2 prime implicants contain the 2x2 grid `P1(u) x P1(v)` -- a
+2x2 biclique, precisely what C4-freeness forbids *in E*. It is not forbidden
+*inside* the circuit, because a gate's value need not imply the output.
+
+Since the edge function has `m1 = 0` and `m2 = E`, this gives `gates >= E`.
+
+*Sketch, not yet rigorous:* at an OR gate whose two inputs both have `m1 = 0`
+(an OR of AND-rooted blocks) `m2` adds exactly, so `Phi` grows by 0 and one gate
+is left over. Counting those leftovers suggests
+
+    gates >= E + a - 1        (a = the number of AND gates)
+
+which with `a >= tau` is exactly the star-cover cost. So **the total-gate
+conjecture reduces to the cover bound `a >= tau`** -- the very statement the
+AndCount/Plane family exists to prove and cannot yet reach. The two unit
+families are not merely related; one is the other's missing lemma.
+
+### Consequence, and the decisive test
+
+If the cover bound holds for AG(2,3) then `gates >= 36 + 9 - 1 = 44` and the
+43-gate target is impossible. And unlike the PG(2,4) case this is *testable*:
+it asks whether an 8-gate `AndCountCircuit` computes AG(2,3) -- 21 vertices,
+8 gates, well inside reach, where the PG(2,4) version would need 20 gates on 42
+vertices. Running `acc.py ag23` at s=7, 8, 9: `UNSAT` at 8 with `SAT` at 9 says
+the cover bound holds here and the unit is false.
+
+### Exact minima for the total-gate model
+
+New synthesiser `<scratchpad>/andcount/mono.py` for the
+`CircuitLowerBounds.Circuit` model (AND and OR, fan-in two, total gate count),
+same discipline: controls first, every SAT answer verified against all inputs by
+a second SAT call. Minimum-preserving restrictions only -- operands ordered
+(the ops commute), no gate with two equal operands (it would just copy a wire),
+and every gate but the last feeds a later gate.
+
+| graph | minimum | E + tau - 1 | ANDs | tau | ORs | E - 1 |
+|-------|---------|-------------|------|-----|-----|-------|
+| C5    | **7** (6 ruled out) | 7 | 3 | 3 | 4 | 4 |
+| C6    | **8** (7 ruled out) | 8 | 3 | 3 | 5 | 5 |
+| C7    | >= 9 (8 ruled out)  | 10 | - | 4 | - | 6 |
+
+Both halves are tight in each optimum found: the AND count equals `tau` and the
+OR count equals `E - 1`. Nothing has beaten `E + tau - 1` anywhere.
