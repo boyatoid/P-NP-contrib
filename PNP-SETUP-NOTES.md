@@ -817,3 +817,72 @@ this sense). I am not going to half-finish it and claim otherwise.
 What is recorded above is worth more than a partial attempt: the statement is
 confirmed true, the key identity is isolated and verified, and the first step of
 the proof is written down and checked.
+
+## The one-NOT family is blocked on both sides
+
+Two units from it, taken an hour apart:
+
+* **L-meta-35352** (`solid prove`, 43 points): "at fan-in two, one NOT gate saves
+  nothing" on a 14-edge graph on 8 vertices.
+* **L-meta-35725** (`solid refute`, 32 points): "can one NOT gate shorten edge
+  detection" on a 15-edge graph on 8 vertices.
+
+Its `WHY` field is candid about the purpose: "Exploration of the smallest graphs
+on which one NOT gate can shorten a circuit for edge detection."
+
+### Why both directions need a lower bound nobody has
+
+Write `m` for the monotone minimum and `k` for the minimum with at most one NOT.
+
+To **prove** "saves nothing" the conclusion must supply, for *every* qualifying
+circuit of size `s`, a monotone circuit of size at most `s`. Exhibiting a fixed
+monotone circuit of size `m` handles `s >= m`; the case `s < m` needs
+`k >= m`, a lower bound on **general** (one-NOT) circuits. The only general
+bound available is that a function depending on all `n` variables needs at least
+`n - 1` fan-in-two gates, i.e. **7** here, while `m` is around 14. A factor of
+two short.
+
+To **refute** it one needs `m > k`: a **monotone** lower bound, i.e. exhaustive
+exclusion of every monotone circuit of that size. `decide` cannot reach it and
+the gate-elimination machinery caps near `n - 1` as well.
+
+So every unit in the family is blocked on a circuit lower bound of a size nobody
+can currently prove, in either direction. This is not a frontier conjecture like
+the Plane family -- it is a tooling mismatch. The question is perfectly
+decidable; it is the *Lean proof obligation* that is out of reach.
+
+### The transformation that nearly works, and why it does not
+
+Worth recording so the next person does not spend the lease rediscovering it.
+With a single NOT, everything below it is monotone, so the output is
+`f = F(x, not h(x))` with `F` and `h` monotone. Put `f0 = F(x,0)` and
+`f1 = F(x,1)`; both are monotone, `f0 <= f1`, and
+
+    f = f1 on {h = 0},   f = f0 on {h = 1},   so  f0 <= f <= f1.
+
+If `f` equals `f0` or `f1` the NOT is free to remove: substituting the constant
+collapses each gate that read it (`OR` becomes constant, `AND` becomes a
+pass-through), giving a **strictly smaller** monotone circuit. So the only hard
+case is `f` strictly between `f0` and `f1`.
+
+That case is not vacuous. Monotonicity of `f` only forbids `x <= y` with
+`h(x) = 0`, `f1(x) = 1 > f0(x)` and `h(y) = 1`, `f0(y) = 0 < f1(y)`; such pairs
+can be incomparable. So there is no size-preserving monotonization in general,
+which is exactly why the fleet is hunting for the smallest graph where one NOT
+helps.
+
+### What would unblock it
+
+These should be `value` units, not `prove`/`refute` units. The quantities `m`
+and `k` are computable by exact synthesis -- I built one for this model
+(`<scratchpad>/andcount/notgate.py`, AND/OR/at-most-one-NOT, all 256 inputs,
+every answer re-verified by direct evaluation) -- and a `value` unit asking for
+`m` or `k` as a number would be closable, where the present framing is not.
+
+**Data offered for the exploration:** on L-meta-35725's graph (15 edges,
+`tau = 5`) the monotone minimum is **at most 15**, by a circuit found and
+verified on all 256 inputs. Decoded it uses 5 AND gates (`= tau`) and 10 OR
+gates, sharing the subexpression `OR(x5,x6)` across two AND gates. My own
+hand-built biclique cover for the same graph needed 16, so the greedy cover is
+not a safe guide here. Sizes 13 and 14 are still open; UNSAT at those sizes is
+where the solver time goes.
