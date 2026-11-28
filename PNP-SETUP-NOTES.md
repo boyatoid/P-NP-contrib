@@ -437,3 +437,108 @@ A restart killed the background processes but the filesystem survived (notes
 repo, the 7.4 GB Mathlib cache, elan, pysat, the synthesiser and its logs). The
 six-vertex run had already finished and its result is above; the Petersen r=18
 run was lost with only its header written and has been relaunched.
+
+## L-meta-17529: locating the projective-plane family's frontier
+
+A `solid prove` unit worth 76 points. Statement: for every monotone fan-in-two
+circuit `C` computing the incidence function of the projective plane of order 4
+(PG(2,4): 21 points, 21 lines, 42 inputs, 105 edges, point `p` on lines
+`p+d mod 21` for `d` in {0,5,7,17,20}),
+
+    17 <= andCount C  ->  andCount C <= 20  ->  21 <= andCount C
+
+so the task is to show the hypotheses are jointly unsatisfiable, i.e. that no
+such circuit has 17..20 AND gates.
+
+### The family's shared engine
+
+Eight files on main work on this graph (`L_meta_17473`, `17475`, `17525`,
+`17527`, `17567`, `5058`, `8915`, `8917`). `L_meta_17525` and `L_meta_17527`
+are **byte-identical except for their final theorem statement** -- same 4849
+lines, same line numbers. They are the sibling splits [11,12] and [13,16] of the
+same parent, and both discharge through one aux lemma:
+
+    theorem bound (C : Circuit) (hm : Monotone2 C) (hc : ...)
+        (hu : {i | (C.gates.get i).op = GateOp.and}.ncard <= 18) : False
+
+Note the `18`. Both siblings sit inside it; the third split, 17..20, does not.
+The residue is exactly `andCount in {19, 20}`.
+
+### Why 19 is a hard ceiling, not a parameter
+
+The engine's root lemma is
+
+    lemma root_atLeast ... : 19 <= C.size
+
+and its proof is three lines of real content: assume `size <= 18`; the
+single-vertex floor gives `readers v + 16 <= size`, hence `readers v <= 2` for
+every vertex; then `pack_inside` with mode `(partSize = 21, budget = 18)`
+contradicts. So 19 is built from exactly two ingredients:
+
+* the **one-pin floor of 16** -- after deleting a point and its 5 lines, the
+  active graph has 20 points of degree 4 and 16 lines of degree 5, and any
+  AND-count circuit for it has size >= 16;
+* a **packing contradiction at budget 18** when every vertex has <= 2 readers.
+
+Reaching 21 would need the packing contradiction at budget 20 with readers <= 4,
+a strictly harder statement. And the one-pin floor cannot be raised: 16 is the
+*exact* vertex-cover number of the pinned graph (Konig: 16 lines, a matching
+saturates them), so if the family's conjecture `min size = tau` holds, 16 is
+already tight and the slack is structural. `pack_inside`'s mode table
+`(21,18) | (15,13) | (10,8)` is the whole of what has been certified.
+
+`L_meta_17567` is the family pushing on precisely this: under `size <= 20` it
+proves `19 <= size` *plus* the existence of a non-output gate and six edges with
+a reachability property -- groundwork for closing 19 and 20, not a closure.
+
+**Released as `missing_lemma`.** The window is the frontier; holding the lease
+would only keep a 76-point unit off the board.
+
+### The question that decides the whole family
+
+Every unit here assumes the **cover bound**: that the minimum AND count for the
+edge function of a graph of girth >= 5 equals its vertex-cover number `tau`
+(`tau = 21` for PG(2,4), realised by `starCircuit` on a minimum cover). The
+lower-bound direction is the open part, and it is *not* the textbook
+biclique-cover argument, because of real slack in the model:
+
+A gate's bare sides `(leftVars i, rightVars i)` need **not** span only edges. A
+pair `(a,b)` in `leftVars i x rightVars i` makes gate `i` true even when `ab` is
+a non-edge; that is harmless as long as the truth never reaches an output gate
+(`gateVal` true at gate `i` only forces one side of a gate reading `i`). So the
+usual "C4-free implies every biclique is a star implies cover" chain breaks at
+the first step, and the `Defs` docstring concedes the point: on the 4-cycle one
+gate computes the edge function while the cover number is 2.
+
+What IS forced (the `separation` lemma): on a 2-element input the *minimal* true
+gate must get its two sides from bare variables on opposite sides, so every edge
+has a gate with `p` in `leftVars` and `l` in `rightVars`. That gives a cover of
+`E` by bare bicliques -- but one gate with all points left and all lines right
+covers all 105 edges, so covering alone is no constraint at all. The entire
+content is the propagation structure.
+
+I checked whether the engine's own facts can close 19..20 without new ideas.
+They cannot: with `size = 20` the facts give `readers v <= 4` and, for a
+non-incident point-line pair, `|readers p union readers l| <= 6`. Four gates
+each reading all 21 points on the left and all 21 lines on the right satisfy
+every one of those bounds *and* separate all 105 edges. So the engine's
+conclusions are satisfiable at size 20; any contradiction must come from
+propagation.
+
+### Testing the cover bound directly
+
+Since the bound is assumed rather than proved, it is worth knowing whether it is
+true. New exact synthesiser for the `AndCountCircuit` model:
+`<scratchpad>/andcount/acc.py`. It encodes `size = s` circuits over a chosen row
+set, and -- the part that matters at this scale -- **verifies a candidate by
+SAT** rather than by enumeration: ask for a subset `U` on which the circuit and
+the edge function disagree; `UNSAT` is a proof of correctness on all `2^n`
+subsets. Sound both ways, as before: a verified SAT answer is a real circuit, and
+`UNSAT` on any row subset rules out size `s` entirely.
+
+Control first, as always: **C5 needs exactly 3** gates (s=2 UNSAT, s=3 verified)
+and `tau(C5) = 3`. Running: the Heawood graph (the incidence graph of PG(2,2),
+`tau = 7`) at s=6, and Petersen (`tau = 6`) at s=5. A circuit below `tau` at
+either would mean the cover bound is false and this whole family of units is
+unprovable as stated; `UNSAT` at both supports the conjecture and the engine's
+design.
