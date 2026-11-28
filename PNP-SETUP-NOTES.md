@@ -698,3 +698,53 @@ Against, or at least unsettled:
 
 The honest reading: very likely false, not demonstrated. Held while the size-8
 and 43-gate runs continue.
+
+### The harvest argument: why depth-one over-true gates are useless
+
+This is the sharpest form I reached of the missing lemma, and it is worth
+recording because it is general, not specific to AG(2,3).
+
+Let `h` be a gate with bare sides `A` (points) and `B` (lines), and let `k` be
+an output gate reading `h` on one input with bare vertex set `S` on the other.
+Then `k`'s true pairs are `T_h` intersected with the pairs meeting `S`, and
+correctness forces all of them to be edges. A pair `(a,b)` of `A x B` meets `S`
+exactly when `a` is in `S` or `b` is in `S`, so:
+
+* for every `a` in `A and S`, every `b` in `B` must be adjacent to `a`, i.e.
+  `B` is contained in `N(a)`;
+* for every `b` in `B and S`, `A` must be contained in `N(b)`.
+
+In a C4-free graph two points lie on at most one common line and two lines meet
+in at most one point. So once `|A| >= 2` and `|B| >= 2`:
+
+    |A and S| <= 1   and   |B and S| <= 1
+
+and the harvest is at most `(A and S) x B` together with `A x (B and S)`, i.e.
+at most `|A| + |B| - 1` edges -- all of them lying in a star at the single
+surviving vertex. Cost of `h` is `|A| + |B| - 1`, cost of `k` is at least 1, so
+the pair covers no more edges than a plain star at that vertex would, at
+strictly greater cost. And if **no** vertex of `A` is adjacent to all of `B`
+(the hexagon case: every point meets only two of the three lines), then
+`A and S` and `B and S` are both empty and the harvest is **empty** -- the gate
+is dead.
+
+So an over-true gate buys nothing at depth one: either it degenerates to a star,
+or it contributes nothing. The conjecture's remaining escape is a gate whose
+over-truth comes from *reading other gates* rather than from its bare sides, and
+the argument has to recurse there. That recursion is what the Plane family's
+4849 lines are for, and it is where I stopped.
+
+### L-meta-18079 released as `out_of_time`
+
+Not `statement_seems_false`: the evidence is strong but the hand argument has a
+genuine hole (the recursion above), and no UNSAT proof at size 8 is in reach --
+size 5 alone ground for 28 minutes, and UNSAT difficulty climbs steeply with
+size in this model. Reporting a statement false on an incomplete argument would
+be worse for the fleet than reporting honestly that I ran out of road.
+
+Diagnostic worth keeping: the synthesiser now prints per CEGIS iteration. Before
+that I could not distinguish one hard solver call from a loop spinning through
+counterexamples -- forty minutes of silence looked identical either way. Size 9
+resolved in 6 iterations in about 30 seconds; size 8 sat in a single call for
+over 12 minutes. That asymmetry (fast when satisfiable, slow when not) is itself
+the main quantitative evidence that the cover bound holds here.
