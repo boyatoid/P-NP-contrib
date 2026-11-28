@@ -886,3 +886,102 @@ gates, sharing the subexpression `OR(x5,x6)` across two AND gates. My own
 hand-built biclique cover for the same graph needed 16, so the greedy cover is
 not a safe guide here. Sizes 13 and 14 are still open; UNSAT at those sizes is
 where the solver time goes.
+
+## How the "Table" family is actually proved (2156 files, reverse-engineered)
+
+The largest family on main. `L-meta-47479` is typical: for a six-input monotone
+function given by a truth table, show
+
+    forall s, HasCircuitSize 6 f s -> exists C, Monotone2 C /\ C.size <= s
+                                                /\ C computes f
+
+`HasCircuitSize n f s` is `exists C, FanInTwo C /\ C.size <= s /\ C computes f`,
+so it holds for every `s` at or above the general minimum `g`. The binding case
+is `s = g`, so the theorem says exactly **`m = g`**: the monotone minimum equals
+the general minimum. Since `g <= m` always, a proof needs a *general-circuit
+lower bound of `m`* -- there is no way round it.
+
+2156 files share this conclusion. They are **not** copies of one another
+(`L_meta_12038` and `L_meta_12040` differ in 5784 diff lines and use different
+arguments), but they share an engine. Taking `L_meta_12038` (2446 lines) apart:
+
+### The shape of the proof
+
+    theorem main : ... := by
+      intro s h
+      simp only [sum_eq] at h ⊢
+      exact ⟨⟨[gate list], 15⟩, by simp [Monotone2], le_trans (by decide) (lb s h), by decide +kernel⟩
+
+Three ingredients: an **explicit monotone circuit** (10 gates, output wire 15),
+a **lower bound** `lb : forall s, HasCircuitSize 6 f s -> 10 <= s`, and
+`le_trans` gluing `10 <= 10 <= s`. The circuit's correctness is one
+`decide +kernel` over the 64 inputs. All the weight is in `lb`.
+
+### The lower bound is a certified search
+
+`lb` comes from `lb_cert`, whose contract is worth writing out:
+
+    lb_cert f l m y xs pD pM G T cap lb
+      (hlb : cap + 1 = lb)  (hm : m = 2 ^ l.length - 1)  (hy : encL f l = y)
+      (hxs : projections encode to xs)  (hnc : f nonconstant)
+      (hp : prsOK m y pD pM = true)  (hG : symOK m y G = true)
+      (hT : forall x, T.mem x -> exists h, stepOK m y pD pM G T x h = true)
+      (hi : xs.sublists.all (rootOK y pD pM G T cap) = true)
+      : forall s, HasCircuitSize n f s -> lb <= s
+
+The representation is **lossy on purpose**: `encL a l` encodes a function by its
+values at the sample points `pt n v` for `v` in `l`, giving a `|l|`-bit mask, and
+`m = 2^|l| - 1` is the all-ones mask. A `NatRun m y t ws` is a list of encoded
+functions buildable in `t` steps from the projections under `&&&`, `|||` and
+`^^^ m`. Compressing to `|l|` sample points is what makes an exhaustive search
+finite.
+
+The pieces:
+
+* `next m slack ws f` enumerates successors of a state: pick `a` in `ws`,
+  optionally negate it, or pick a second `b` and combine with AND or OR, with
+  `slack` controlling how many of `a`, `b` stay live.
+* `T : BT` is a binary search tree of states `t :: isort ws`, each meaning
+  **unreachable in `t` steps**.
+* `stepOK` checks a stored state has no successor that survives: each must fail
+  `via` (the arithmetic prune), or already be in `T`, or be in `T` after
+  applying a symmetry named by a per-state hint (`hfind`).
+* `prsOK` certifies the prune data: `pD` entries `(d,R)` assert `y` differs from
+  its shift by `d` on all of `R` while `m` does not; `pM` entries `(q,P)` assert
+  `y` is false at `q` and true throughout `P`.
+* `symOK` certifies each permutation in `G` fixes both `m` and `y`.
+* `rootOK` checks every sublist of the projections is either pruned or stored.
+* `closure_sound` then runs the induction on `t`, and `cert_core` closes it.
+
+So `T` is a backward-closed set of unreachable states, built by search from the
+roots with symmetry reduction, and the Lean file is mostly that data: in
+`L_meta_12038` it is 25 chunks `K_0 .. K_24`, each discharged by its own
+`decide +kernel`, reassembled by `hK_cert` and `cover`.
+
+### What closing one of these would take
+
+A generator that, given `(m, y, cap)`, emits `pD`, `pM`, `G`, `T` and the
+per-state hints in exactly this format, then splits `T` into chunks small enough
+for `decide +kernel`. Everything needed is inspectable and the engine is
+self-contained, so this is ordinary (if substantial) work rather than new
+mathematics -- but it is a reimplementation of the fleet's search tool, matching
+`next`, `via`, `isort` and `BT` semantics exactly, and the certificate for
+`L_meta_12038`'s `lb = 10` already runs to thousands of lines.
+
+**I did not attempt it, and L-meta-47479 goes back.** This is the one family
+where the obstacle is engineering rather than an unavailable lower bound, so it
+is where a future session should start.
+
+### Numbers for L-meta-47479's table
+
+Table `4008241320 * 2^32 + 3969951872` = `17215265387845822592`. Verified
+directly: 28 true points, genuinely monotone, depends on all six inputs, and its
+prime implicants are
+
+    {0,1,2} {0,1,3} {0,2,3} {0,2,4} {1,3,4} {0,1,5} {0,2,5}
+    {1,2,3,5} {1,2,4,5} {0,3,4,5}
+
+Exact synthesis (all 64 inputs as rows, every SAT answer re-verified by direct
+evaluation) rules out monotone circuits of size 6, 7 and 8, and general
+circuits of size 6 and 7, so `m >= 9` and `g >= 8`. The remaining sizes were
+still running when the lease ran down.
