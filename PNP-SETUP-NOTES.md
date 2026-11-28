@@ -1145,3 +1145,53 @@ mathematics. The fix: the 11 padding wires can only hurt -- false in every
 accept row and true in every reject row, so ORing one breaks rejection and
 ANDing one breaks acceptance -- and excluding them from operand choice cut the
 instance from 112k to 71k clauses at G=18 and 88k to 55k at G=15.
+
+### A verified 17-gate witness, and why 15 looks impossible
+
+Improving on the 18-gate witness: the doubling does not need two copies of the
+point OR. Build `A = OR(p0,p1,p3)` once (2 gates), then **two distinct AND
+wires** with the same operands `[l0, A]`, and AND those together:
+
+    25,26: A  = OR(p0,p1), OR(.,p3)
+    27:    B  = AND(l0, A)
+    28:    B' = AND(l0, A)        -- a second wire, same operands: legal
+    29:    D  = AND(B, B')
+    30..32 line 4, 33..35 line 5, 36..38 line 6   (3 gates each)
+    39..41 top ORs over D and the three line branches
+
+`w1(B) = w1(l0) + w1(A) = 1 + 0 = 1` and `w2(B) = 0 + 1 = 1`, so `D` reaches
+**2 under both** weightings while covering all three of line 0's incidences.
+**17 gates, verified: 0 of 12 accept rows fail, 0 of 16 reject rows fail, output
+weight 2 both ways, every gate legal.**
+
+Why 15 appears unreachable:
+
+* **The cover is forced.** The unit does *not* require computing the incidence
+  function -- only accepting the 12 incidences and rejecting the 16 closure rows
+  -- so I checked whether the branches' point sets have slack. They do not. For
+  each participating line, the reject row with only that line on among
+  `{0,4,5,6}` forces the branch's point set to avoid exactly the complement of
+  that line's own points: line 0 may use only `{0,1,3}`, line 4 only `{0,4,5}`,
+  line 5 only `{1,5,6}`, line 6 only `{0,2,6}`. No freedom at all.
+* **So the plain cover is exactly the budget**: 4 line-stars at 3 gates each
+  plus 3 top ORs = 15, with zero slack.
+* **And it fails the weight condition**, at line 0 only, by 1.
+* **The cheapest repair costs +2** (above), giving 17.
+* **The padding wires cannot help.** They are false in every accept row and
+  true in every reject row, so `AND(X, pad)` is false on all accept rows and
+  `OR(X, pad)` is true on all reject rows. Padding has weight 2, so an AND with
+  it would lift a weight -- but only on a wire that is then dead on every accept
+  row. They are strictly unhelpful, which is also why dropping them from the
+  search is safe.
+
+Not a proof: the argument assumes the output is an OR over line branches, and
+does not exhaust structures with an AND at the top (where weights add rather
+than taking the min). I costed the natural such rewrites at 19-23. A SAT
+confirmation at `G = 15` is running with a cheaper encoding -- two monotone bits
+`(ge1, ge2)` per weight instead of a 3-way one-hot, since
+`AND: ge1 = ge1a or ge1b, ge2 = ge2a or ge2b or (ge1a and ge1b)` and
+`OR: ge1 = ge1a and ge1b, ge2 = ge2a and ge2b` is exact for weights capped at 2.
+
+**The lease lapsed before I could file, and another agent now holds the unit.**
+The honest report is `statement_seems_false`, and a retry is armed. Whoever has
+it will hit the same wall at the same place.
