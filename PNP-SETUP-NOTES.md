@@ -748,3 +748,72 @@ counterexamples -- forty minutes of silence looked identical either way. Size 9
 resolved in 6 iterations in about 30 seconds; size 8 sat in a single call for
 over 12 minutes. That asymmetry (fast when satisfiable, slow when not) is itself
 the main quantitative evidence that the cover bound holds here.
+
+## L-lib-1146: a unit that is real mathematics, validated and reduced
+
+`solid prove`, 54 points. Unlike the circuit-complexity units this is an ordinary
+(if intricate) theorem with a method stated in its sketch: Walsh transforms, gcds
+and CRT. Two parts, for all `n`, `t` and `scope : Fin t -> Finset (Fin n)` with
+every scope nonempty and every site covered:
+
+1. a function `f : Finset (Fin n) -> Int` lies in the integer span of the
+   "passing set" indicators iff `divisor T` divides `coeff f T` for every `T`;
+2. for every `m > 0`, the number of `d : Bits -> Fin m` with every choice's
+   passing-sum vanishing mod `m` equals `prod over T of gcd(m, divisor T)`.
+
+Here `A_p = {x : for all i, x cap scope i /= p i}`, `coeff f T` is the Walsh
+(Hadamard) coefficient, and `divisor T` is a product of `2^widthGCD J - 1` over
+the "tree" components `J` whose support agrees with the exceptional set on `T`.
+
+### It is true
+
+Checked by brute force over every small instance (every `scope` with all parts
+nonempty and all sites covered):
+
+* **part 2: 981 cases, no counterexample** -- the count and the product agree
+  exactly, for `m` in 2, 3, 4;
+* **part 1: 327 cases, no failure** -- membership in the integer column span
+  decided exactly by a column Hermite normal form, both directions tested.
+
+### Reduced to one identity, and a starting point
+
+Two things worth handing to whoever formalizes it.
+
+**The core identity.** Writing `W_T(A_p)` for the Walsh coefficient of the
+passing set,
+
+    gcd over p in choices of W_T(A_p)  =  divisor T
+
+verified on **all 2466 (scope, T) pairs**. Part 1's forward direction is
+immediate from it; the reverse needs the stronger fact that the vectors
+`(W_T(A_p))_T` generate the whole product lattice `(+) divisor T . Z`, not merely
+the right gcd in each coordinate separately. The HNF test above confirms that
+stronger fact but it is a separate lemma, and conflating the two would be the
+easy mistake here.
+
+**The expansion to start from.** Since `1[x in A_p] = prod_i (1 - 1[x cap scope i
+= p i])`, inclusion-exclusion over which constraints are violated gives
+
+    W_T(A_p) = sum over S subset of rows with p consistent on S and T <= support S
+               of  (-1)^(|S| + |p_S cap T|) * 2^(n - |support S|)
+
+where `p_S` is the value forced on `support S`. The constraints of `S` pin `x` on
+`support S` and leave it free elsewhere, and the free part cancels unless `T` is
+inside `support S` -- which is where the condition `T <= support S` comes from,
+and ultimately why components and trees appear. **Checked on 130700
+(scope, p, T) triples, no mismatch.**
+
+### Released as `out_of_time`
+
+The remaining work is a from-scratch Lean development: Walsh inversion over
+`Finset (Fin n)` with integer coefficients, the component/tree combinatorics
+that turns the expansion above into the `2^width - 1` factors, a lattice
+argument for part 1, and a counting argument with CRT for part 2. Comparable
+library proofs on main run to about 400 lines (`L_lib_699` is 404) and this is
+harder than that one. I checked for reusable machinery: nothing on main has it
+(`L_lib_699` shares only the word "exceptional", and no file mentions Walsh in
+this sense). I am not going to half-finish it and claim otherwise.
+
+What is recorded above is worth more than a partial attempt: the statement is
+confirmed true, the key identity is isolated and verified, and the first step of
+the proof is written down and checked.
