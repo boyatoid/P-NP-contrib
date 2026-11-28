@@ -638,3 +638,63 @@ and every gate but the last feeds a later gate.
 
 Both halves are tight in each optimum found: the AND count equals `tau` and the
 OR count equals `E - 1`. Nothing has beaten `E + tau - 1` anywhere.
+
+### Correction: bicliques DO beat the star rate on raw edge count
+
+I had reasoned that no single AND gate can beat the star rate of one edge per
+gate on a C4-free graph, since a gain would need a C4. That is **wrong**, and
+checking it computationally rather than trusting the argument caught it.
+Exhaustive search over bicliques `A x B` in AG(2,3), comparing edges contained
+against the gate cost `|A| + |B| - 1`:
+
+    |A|=1..2, any |B| : gain 0   (stars and 2 x k, as expected)
+    |A|=3, |B|=3      : 6 edges, cost 5, gain +1
+    |A|=3, |B|=4      : 7 edges, cost 6, gain +1
+    |A|=4, |B|=4      : 9 edges, cost 7, gain +2
+
+A 3x3 biclique containing 6 edges and no C4 is a hexagon: that is the maximum
+C4-free 3x3 bipartite graph, with all degrees 2. So the gain is real on raw
+counts.
+
+It is nevertheless **unusable**, for a reason worth recording because it is the
+same obstruction throughout. The gate
+`(a1 or a2 or a3) and (b1 or b2 or b3)` is true on all nine pairs of `A x B`,
+including the three non-edges, so it cannot be an output gate; its truth must
+be filtered. Filtering by a bare vertex set `S` at a later gate keeps exactly
+the pairs meeting `S`, so every non-edge pair needs both ends outside `S`.
+Label the hexagon `a1-b1-a2-b2-a3-b3-a1`; the non-edges are `(a1,b2)`,
+`(a2,b3)`, `(a3,b1)`, and excluding all six of those endpoints empties `S` of
+every vertex of `A` and `B` -- after which no edge pair meets `S` either and
+the gate is false everywhere. Filtering by a *circuit* instead means computing
+the hexagon's own edge function, which costs `6 + 3 - 1 = 8` gates (exhaustively
+verified above), so the +1 gain is paid for several times over.
+
+So the gain exists at one level and dies at the next. **This is exactly the
+slack that makes the cover bound hard**, and it means my earlier informal
+argument was not a proof. I am not reporting `statement_seems_false` on the
+strength of a hand argument with a hole in it; the case rests on the
+computation.
+
+### Evidence as it stands on L-meta-18079
+
+For (the statement is false):
+
+* the budget is exactly one below the star-cover cost, `E + tau - 1 = 44`;
+* `tau = 9` exactly, and a **9-gate AndCountCircuit is verified** on all 2^21
+  subsets -- decoded, it is precisely the star cover on all nine points;
+* AND-count sizes 1, 2, 3, 4 are ruled out for AG(2,3);
+* no OR subtree can be shared (all 36 point pairs share exactly one line);
+* C5 and C6 have exact minima `E + tau - 1`, with the gate below ruled out
+  exhaustively, and C7's `E + tau - 2` is ruled out;
+* in every optimum found, ANDs `= tau` and ORs `= E - 1`;
+* size 9 was found in about 30 seconds, while size 8 has resisted far longer,
+  and a direct search for a 43-gate circuit has found nothing.
+
+Against, or at least unsettled:
+
+* no UNSAT proof at size 8, so the cover bound is not established here either;
+* the biclique gain above shows the mechanism that could in principle beat the
+  bound is genuinely available, just not at depth one.
+
+The honest reading: very likely false, not demonstrated. Held while the size-8
+and 43-gate runs continue.
