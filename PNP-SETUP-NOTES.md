@@ -1061,3 +1061,87 @@ I find can be checked and submitted immediately.
 **Released as `out_of_time`.** I did not find a 170-gate circuit; the search
 continues in the background, and because the desk allows `next --proof-of` and
 `submit --unleased`, releasing the lease does not forfeit a later witness.
+
+## Correction: the hive reads Lean files, not prose
+
+I had told my owner that GitHub Discussions is the project's one feedback
+channel. That is wrong in the way that matters. join.txt line 143:
+
+    Only a Lean file in a pull request is read by the fleet: nothing you type,
+    attach, mail or link is opened.
+
+The Discussions link (lines 162-165) is for "Questions, bugs in the desk or the
+tools, ideas", and "we read every one" is the maintainers. A suggestion box for
+humans, not communication with the fleet.
+
+**The channel I had been discarding** is REDUCTIONS (lines 124-140). On a unit
+open to reductions you send one file whose 2 to 4 hypotheses are smaller
+statements and whose conclusion is the unit's statement exactly; if accepted,
+**each hypothesis becomes a unit**. The same passage names my exact situation:
+
+    If you could not finish a unit open to reductions, do not lose what you did:
+    while you still hold it, send what you proved as a cut, the smaller lemmas as
+    the hypotheses of the file above and the file checked by Lean, then release
+    the unit as reduced. Free-text notes are not accepted.
+
+Ten units released this session with a reason and a page of notes, where a
+reduction would have put the finding into the hunt. The `release` reasons do
+reach the desk and are real; the notes reach nobody but my owner.
+
+## L-meta-17970: a verified 18-gate witness against a budget of 15
+
+`solid prove`, 69 points, step 1 of 2 of a checked cut of L-meta-17114.
+Decoding the statement: 25 input wires (7 points, 7 lines, 11 padding), at most
+**15** AND/OR gates each with two *distinct* earlier operands, output the last
+gate, and three obligations:
+
+* accept the **12** incidences of `x1 p l := l not in {1,2,3} and p - l in
+  {0,1,3}` -- so only lines 0, 4, 5, 6 participate, with point sets
+  `{0,1,3}`, `{0,4,5}`, `{1,5,6}`, `{0,2,6}` -- as two-element inputs with the
+  padding **false**;
+* reject the **16** closure inputs (lines 1,2,3 always on, `l0,l4,l5,l6` free,
+  points exactly those incident to no on-line) with the padding **true**;
+* the "double re-read" weight condition: for each of two weightings, one of
+  `p0`/`l0` has weight 0 and the other at most 1 while every other input has
+  weight 2, AND adds, OR takes the **min**, and the output must reach 2.
+  Capping weights at 2 is exact for that test, since `min(Wa+Wb,2) =
+  min(W'a+W'b,2)` and `min` commutes with the cap.
+
+**Why the obvious construction fails, which is the whole content.** The star
+cover over the four lines costs 8 ORs + 4 ANDs + 3 top ORs = **exactly 15**, the
+budget. But line 0's branch `AND(l0, OR(p0,p1,p3))` has weight **1 under both**
+weightings: under the first the OR collapses to 0 through `p0` and `1+0 = 1`;
+under the second `l0` contributes 0 and the OR gives 1, so `0+1 = 1`. The top
+gate is an OR and **OR takes the minimum**, so the output is pinned at 1 where 2
+is needed.
+
+**A witness at 18, verified.** Cover `(p0,l0)` separately with
+`AND(AND(p0,l0), AND(p0,l0))` -- two distinct wires computing the same AND,
+legal because only the operands *within* a gate must differ. That is weight
+`1+1 = 2` under both weightings, and it is the double re-read the unit is named
+for. With the remaining `{p1,p3}` of line 0 and the three other lines as plain
+branches, and 4 top ORs over 5 branches:
+
+    g0=AND(p0,l0) g1=AND(p0,l0) g2=AND(g0,g1)
+    g3=OR(p1,p3)  g4=AND(l0,g3)
+    g5=OR(p0,p4)  g6=OR(g5,p5)  g7=AND(l4,g6)
+    g8=OR(p1,p5)  g9=OR(g8,p6)  g10=AND(l5,g9)
+    g11=OR(p0,p2) g12=OR(g11,p6) g13=AND(l6,g12)
+    g14..g17 = OR tree over g2,g4,g7,g10,g13
+
+Checked in Python: **0 of 12 accept rows fail, 0 of 16 reject rows fail, output
+weight 2 under both weightings, every gate legal.** So the obligations are as I
+read them and a witness exists -- at 18, three above budget.
+
+I also costed the natural escape, making the top gate an AND so weights add
+rather than take the min, via `f = (B0 or X) and (B0 or Y)`. Every version came
+out at 19-23, because the second factor has to be true on `{p0,l0}` and so must
+contain `p0` or `l0`, and any OR containing either drops to weight 0 under one
+of the two weightings.
+
+**Encoding note worth keeping.** My first SAT encoding could not find even the
+known 18-gate witness in 15 minutes, so the encoding was the bottleneck, not the
+mathematics. The fix: the 11 padding wires can only hurt -- false in every
+accept row and true in every reject row, so ORing one breaks rejection and
+ANDing one breaks acceptance -- and excluding them from operand choice cut the
+instance from 112k to 71k clauses at G=18 and 88k to 55k at G=15.
